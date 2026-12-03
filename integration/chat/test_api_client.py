@@ -305,7 +305,7 @@ def test_tool_ids_offer_the_tool_and_hand_its_call_back(instance, admin, credent
         completion = sdk(instance, credential).chat.completions.create(
             model=MOCK_MODEL_ID,
             messages=[{"role": "user", "content": "Is T-17 open?"}],
-            extra_body={"tool_ids": [tool_id]},
+            extra_body={"tool_ids": [tool_id], "tool_loop": "client"},
         )
 
     assert "lookup_ticket" in offered_tools(upstream)
