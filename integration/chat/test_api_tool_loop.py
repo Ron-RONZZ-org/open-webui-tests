@@ -59,7 +59,7 @@ def _body(prompt: str, **extra) -> dict:
 
 
 def _offered_tools(upstream) -> set[str]:
-    [first] = upstream.chat_requests()
+    first = upstream.chat_requests()[0]
     return {tool["function"]["name"] for tool in first.get("tools") or []}
 
 
@@ -195,7 +195,9 @@ def test_model_meta_tool_ids_are_used_when_the_caller_omits_them(admin, upstream
                 "name": "Ticket preset",
                 "meta": {"toolIds": [ticket_tool]},
                 "params": {},
-                "access_grants": [],
+                "access_grants": [
+                    {"principal_type": "user", "principal_id": "*", "permission": "read"}
+                ],
             },
         )
         assert created.status_code == 200, created.text
@@ -219,4 +221,4 @@ def test_model_meta_tool_ids_are_used_when_the_caller_omits_them(admin, upstream
     assert answered.status_code == 200, answered.text
     assert answered.json()["choices"][0]["message"]["content"] == "It is open."
     assert "lookup_ticket" in _offered_tools(upstream)
-    assert "lookup_ticket" in json.dumps(upstream.chat_requests()[1]["messages"])
+    assert "lookup_ticket" in json.dumps(upstream.chat_requests()[-1]["messages"])
