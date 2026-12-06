@@ -216,7 +216,9 @@ async def test_svg_data_uri_result_reaches_the_model_as_source(middleware):
         (None, 1_000, 20_000),
     ],
 )
-def test_inline_svg_budget_follows_the_context_window(middleware, context_window, used_tokens, expected):
+def test_inline_svg_budget_follows_the_context_window(
+    middleware, context_window, used_tokens, expected
+):
     models = {'base': {'context_window': context_window}} if context_window else {}
     model = {'info': {'base_model_id': 'base'}} if context_window else {}
     usage = {'prompt_tokens': used_tokens} if used_tokens is not None else None
@@ -228,7 +230,10 @@ def test_inline_svg_budget_reads_the_model_own_window(middleware):
     models = {'direct': {'context_window': 64_000}}
     model = models['direct']
 
-    assert middleware.resolve_inline_svg_char_budget(models, model, {'prompt_tokens': 16_000}) == 43_200
+    assert (
+        middleware.resolve_inline_svg_char_budget(models, model, {'prompt_tokens': 16_000})
+        == 43_200
+    )
 
 
 @pytest.mark.asyncio
