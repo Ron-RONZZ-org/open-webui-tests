@@ -10,13 +10,16 @@ tools, and its extra data stays compact and opt-in.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Iterator
 
 import pytest
 
 from harness import upstream as reply
+from harness.mcp_server import TOOL_SERVERS, mcp_connection, serving_mcp
 from harness.python_tools import python_tool
+from harness.terminal_server import read_grant
 from harness.upstream import MOCK_MODEL_ID
 
 pytestmark = [pytest.mark.journey, pytest.mark.api, pytest.mark.requires_source]
@@ -222,3 +225,53 @@ def test_model_meta_tool_ids_are_used_when_the_caller_omits_them(admin, upstream
     assert answered.json()["choices"][0]["message"]["content"] == "It is open."
     assert "lookup_ticket" in _offered_tools(upstream)
     assert "lookup_ticket" in json.dumps(upstream.chat_requests()[-1]["messages"])
+
+
+STORED_FILE_URL = re.compile(r"^/api/v1/files/[^/]+/content$")
+
+
+def _attached_image_urls(upstream) -> list[str]:
+    follow_up = upstream.chat_requests()[-1]
+    return [
+        part["image_url"]["url"]
+        for entry in follow_up["messages"]
+        if isinstance(entry.get("content"), list)
+        for part in entry["content"]
+        if isinstance(part, dict) and part.get("type") == "image_url"
+    ]
+
+
+def test_a_tool_image_reaches_a_stateless_model_as_a_data_uri(admin, upstream, preserve):
+    """Regression: the loop sent the stored relative file URL as the image input.
+
+    An MCP image tool (``snapshot``) returns a PNG. The loop stored it and
+    appended ``/api/v1/files/<id>/content`` as ``image_url``; DeepSeek rejects
+    that relative URL with ``Unsupported image_url format``. The model must get
+    the inline data URI, while the files event keeps the short stored URL for
+    display.
+    """
+    preserve(TOOL_SERVERS)
+    with serving_mcp(media=True) as url:
+        connection = mcp_connection(url, "snapshot_mcp", [read_grant("*")])
+        with admin.client() as client:
+            saved = client.post(TOOL_SERVERS[1], json={"TOOL_SERVER_CONNECTIONS": [connection]})
+            assert saved.status_code == 200, saved.text
+
+            upstream.queue(reply.tool_call("snapshot_mcp_snapshot", {}), reply.text("done"))
+            answered = client.post(
+                "/api/chat/completions",
+                json=_body("take a snapshot", tool_ids=["server:mcp:snapshot_mcp"]),
+            )
+
+    assert answered.status_code == 200, answered.text
+    assert answered.json()["choices"][0]["message"]["content"] == "done"
+
+    image_urls = _attached_image_urls(upstream)
+    assert image_urls, "the tool image did not reach the model"
+    assert all(image_url.startswith("data:image/png;base64,") for image_url in image_urls), (
+        image_urls
+    )
+    assert not any(STORED_FILE_URL.match(image_url) for image_url in image_urls), image_urls
+
+    [stored] = answered.json()["files"]
+    assert STORED_FILE_URL.match(stored["url"]), stored
