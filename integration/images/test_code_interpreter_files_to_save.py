@@ -103,7 +103,9 @@ def test_files_to_save_returns_a_server_path_and_attaches_the_file(interpreter):
 
         result = _execute_code_result(message)
         files = result.get('files') or []
-        assert files, f'the staged file is missing from the tool result: {json.dumps(message)[-2000:]}'
+        assert files, (
+            f'the staged file is missing from the tool result: {json.dumps(message)[-2000:]}'
+        )
 
         entry = files[0]
         assert entry.get('name') == name
