@@ -1,4 +1,4 @@
-"""A Model Context Protocol tool server on a local port, built with the `mcp` SDK's own FastMCP.
+"""A Model Context Protocol tool server on a local port, built with the `mcp` SDK's own MCPServer.
 
 `serving_mcp()` runs one over Streamable HTTP in a thread of the test process and yields its
 URL, the one an admin enters for an MCP tool server connection. It offers a single tool, `echo`,
@@ -12,7 +12,7 @@ content), and `headline`, answering `HEADLINE` as plain text alone. `tls=True` s
 HTTPS with a self-signed certificate. With `bearer_key` every request without that key gets a
 plain 401, the way a server keyed by an API key answers (no OAuth metadata).
 `mcp_connection(...)` is the admin's connection to it without auth; save it through
-`TOOL_SERVERS` after `preserve(TOOL_SERVERS)`. Given FastMCP's `auth` settings and a
+`TOOL_SERVERS` after `preserve(TOOL_SERVERS)`. Given MCPServer's `auth` settings and a
 `token_verifier`, the SDK guards it the way a real OAuth-protected MCP server is guarded: a
 request without a token the verifier accepts gets a 401 pointing at the protected-resource
 metadata it also serves. `host` is the address it listens on and `name` the host its URL
@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 import uvicorn
-from mcp.server.fastmcp import Audio, FastMCP, Image
+from mcp.server.mcpserver import Audio, Image, MCPServer
 from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel
 
@@ -98,8 +98,8 @@ def _echo_server(
     slow: bool = False,
     structured: bool = False,
     **auth: Any,
-) -> FastMCP:
-    server = FastMCP("harness-mcp", log_level="WARNING", **auth)
+) -> MCPServer:
+    server = MCPServer("harness-mcp", log_level="WARNING", **auth)
 
     @server.tool(description=ECHO_DESCRIPTION)
     def echo(text: str) -> str:
@@ -161,7 +161,7 @@ def serving_mcp(
     bearer_key: str | None = None,
     **auth: Any,
 ) -> Iterator[str]:
-    """Serve the echo server on `port` (a free one by default); `auth` goes to FastMCP."""
+    """Serve the echo server on `port` (a free one by default); `auth` goes to MCPServer."""
     port = port or free_port()
     app = _echo_server(media, failing, slow, structured, **auth).streamable_http_app()
     if bearer_key:

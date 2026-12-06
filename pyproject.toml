@@ -27,8 +27,8 @@ dependencies = [
     "googleapis-common-protos",
     "grpcio",
     "ldap3",
-    # mcp 2 renamed FastMCP, which the harness MCP server is built on.
-    "mcp<2",
+    # mcp 2 renamed FastMCP to MCPServer, which the harness MCP server uses.
+    "mcp>=2.3,<3",
     "numpy",
     "openai",
     "opentelemetry-proto",
